@@ -123,7 +123,7 @@ All frames operate on **P-Bus at `500 kbps`** (Big-Endian multi-byte ordering).
 
 | CAN ID | DLC | Source | Handler VA | RAM Target | Decoded Role | Example Payload (Hex) |
 | :--- | :---: | :--- | :---: | :---: | :--- | :--- |
-| `0x101` | 8 | Tester | `0x0328C0` | — | Functional GMLAN diagnostic broadcast | `01 3E 00 00 00 00 00 00` |
+| `0x101` | 8 | Tester | `0x0328C0` | — | Functional GMLAN diagnostic broadcast (`b0 = 0xFE` target address) | `FE 01 3E 00 00 00 00 00` |
 | `0x102` | 8 | CIM | `0x032918` | — | High-priority powertrain / gateway sync | `00 00 00 00 00 00 00 00` |
 | **`0x128`** | 2–8 | TCM | `0x034E44` | `0x10232C` | Shift torque reduction & clutch intervention request | `00 00 00 00 00 00 00 00` |
 | **`0x140`** | 8 | CIM | `0x034E58` | `0x102300` | **Ignition state, crank request, mod-4 counter & checksum** | `C0 03 20 FC E0 00 00 00` |
@@ -193,7 +193,7 @@ Verified KOEO rolling sequence:
 | **DeviceControl (`0xAE`)** | `07 AE [CPID] [B1] [B2] [B3] [B4] [B5]` | `02 EE [CPID] 00 00 00 00 00` | Overrides Starter `R8`, fans, fuel pump, etc. (interlocks enforced; `NRC 0x22` if unsafe) |
 | **Release Override** | `02 AE [CPID] 00 00 00 00 00` | `02 EE [CPID] 00 00 00 00 00` | Returns actuator control to T8 |
 | **ReadDID (`0x1A`)** | `02 1A [DID] 00 00 00 00 00` | `.. 5A [DID] [DATA...]` | Send Flow Control `30 00 00 ...` if reply starts with `10` |
-| **ReadDTC (`0xA9`)** | `03 A9 81 12 00 00 00 00` | `0x5E8`: `81 00 00 00 7E ...` | Streams stored DTCs over UUDT `0x5E8` |
+| **ReadDTC (`0xA9`)** | `03 A9 81 12 00 00 00 00` | `0x5E8`: `81 00 00 00 7E ...` | Streams stored DTCs over UUDT `0x5E8` (`$A9 81 12` mask is specific to `ECM` & `CU`; other ECUs use `$A9 81 10`) |
 | **ClearDTC (`0x04` / `0x14`)** | `01 04 00 00 00 00 00 00` | `01 44 00 00 00 00 00 00` | Clears powertrain fault memory |
 
 ### 5.3 Behavioral & Power State Matrix
