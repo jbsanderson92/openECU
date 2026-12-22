@@ -1,16 +1,45 @@
-# openECU — 2003–2006 Saab 9-3 (9440) Trionic 8 ECM Protocol & Specification
+# openECU — 2003–2011 Saab 9-3 (9440) Trionic 8 ECM Protocol & Specification
 
-[![Donate via PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/donate/?business=KK8LANY5RT7ZC&no_recurring=0&item_name=to+support+more+3AM+projects&currency_code=USD)
+<p>
+  <a href="https://www.paypal.com/donate/?business=KK8LANY5RT7ZC&no_recurring=0&item_name=to+support+more+3AM+projects&currency_code=USD"><img src="https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white" alt="Donate via PayPal" /></a>
+  <a href="#table-of-contents"><img src="https://img.shields.io/badge/Docs-Table_of_Contents-1f6feb?style=for-the-badge" alt="Table of Contents" /></a>
+  <a href="include/open_ecu.h"><img src="https://img.shields.io/badge/C99_Header-open__ecu.h-238636?style=for-the-badge" alt="C99 Reference Header" /></a>
+  <a href="images/ng93_bus_architecture.jpg"><img src="https://img.shields.io/badge/Bus_Diagram-Click_to_Zoom-8957e5?style=for-the-badge" alt="Zoomable Bus Architecture Diagram" /></a>
+  <a href="https://github.com/jbsanderson92/openLAN93ng"><img src="https://img.shields.io/badge/Suite-27_Open_Specs-30363d?style=for-the-badge" alt="openLAN93ng 27-Repo Suite" /></a>
+</p>
 
-Open-source, clean-room technical specification for the **Trionic 8 (T8) Engine Control Module (ECM)** on the **2003–2006 Saab 9-3 (9440)** (`SW Rev. 55569581`, dual Motorola `MC68332`), documented from bench diagnostics and live dual-bus captures. Defines T8's electrical interface, P-Bus CAN descriptor tables, powertrain telemetry, Starter Relay `R8` control, and GMLAN `0xAE` (`DeviceControl`) diagnostic command set.
+> ### A Quick Note From My Workbench
+>
+> Hey everyone — if you've ever chased a weird electrical gremlin on a 2003–2011 Saab 9-3, stared at a dead module wishing these networks weren't locked inside a black box, or wanted to build your own hardware for this platform, you already know why I started mapping all of this out. Every bitfield, memory table, pinout, and C99 header across these 27 `open*` repositories came out of hundreds of late nights and 3 AM sessions in the garage and at the bench—probing harnesses, logging CAN frames one switch press at a time, and buying spare modules from salvage yards so the Saab community never loses these cars to undocumented electronics.
+>
+> Everything here is 100% free and open-source—no paywalls, no gatekeeping, just the real numbers. If these specs saved your weekend, helped you rescue a car, or gave your own build a head start, please consider tossing a few bucks into the tip jar below. It goes straight toward coffee, spare bench modules, test leads, and keeping more 3 AM Saab projects coming. Seriously—thank you for reading, tinkering, and helping keep these cars on the road.
+>
+> [![Donate via PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/donate/?business=KK8LANY5RT7ZC&no_recurring=0&item_name=to+support+more+3AM+projects&currency_code=USD)
+
+---
+
+Open-source, clean-room technical specification for the **Saab Trionic 8 (`T8`) Engine Control Module (`ECM`, P-Bus `0x7E0` / `0x7E8`)** on the **2003–2011 Saab 9-3 (`9440`, `B207E`/`L`/`R`)** (`SW Rev. 55569581` & `55560558`, Dual Motorola `MC68332`). Defines the dual-`MC68332` (`1 MB` main flash + `256 KB` MCP co-processor) memory layout, `12` P-Bus TX & `18` RX handles, **`0x301` Byte 1 piecewise manifold boost/vacuum gauge scaling**, normal-mode **`$23` SRAM symbol polling** (`IgnProt.fi_Offset`, `KnkDet.KnockCyl`, `Missf.nrOfCountedMisfire`) & OBD Mode `$01` (`0x0E`/`0x0F`), post-flash **`$AE 16` reset**, `36` verified `$1A`/Mode `$01` PIDs, `22` `$AE` CPIDs, and `1` `$3B` config.
 
 > [!CAUTION]
-> **Safety & Hardware Note:** Unplugging or unpowering Trionic 8 removes one of the two **120 Ω** P-Bus termination resistors, halts powertrain telemetry (`0x110`, `0x120`, `0x300`), and disables cranking because T8 directly switches the ground path for **Starter Relay `R8`**. Injecting P-Bus frames or GMLAN `0xAE` overrides on a live vehicle can engage the starter motor or alter throttle/fuel/spark control. Verify Park/Neutral and disconnect starter power before active testing.
+> **Powertrain & Cranking Safety Warning:** This specification is provided "as is" without warranty of any kind; use at your own risk. Trionic 8 directly controls electronic throttle (`ETB`), fuel injection, ignition coils, turbocharger boost control (`BCV`), cooling fans, and Starter Relay `R8` (`Pin B50`), and terminates one end of the `500 kbps` P-Bus (`120 Ω`). Never issue `$AE` actuator overrides with the vehicle in gear or near rotating engine components.
+
+---
+
+## Vehicle Network Architecture Diagram (Click to Blow Up / Zoom)
+
+<p align="center">
+  <a href="images/ng93_bus_architecture.jpg">
+    <img src="images/ng93_bus_architecture.jpg" alt="Saab 9-3 (9440) Complete P-Bus, I-Bus, and O-Bus Vehicle Network Architecture Diagram" width="100%" />
+  </a>
+  <br />
+  <sub><b>Saab 9-3 (9440) Master Vehicle Bus Architecture (<code>P-BUS</code> · <code>I-BUS</code> · <code>O-BUS</code>)</b> — <a href="images/ng93_bus_architecture.jpg"><b>Click the diagram (or click here) to open the full-resolution zoomable view</b></a></sub>
+</p>
 
 ---
 
 ## Table of Contents
 
+- [Vehicle Network Architecture Diagram (Click to Blow Up / Zoom)](#vehicle-network-architecture-diagram-click-to-blow-up--zoom)
 - [1. System Architecture & Hardware Interface](#1-system-architecture--hardware-interface)
   - [1.1 Node Identity & Bus Summary](#11-node-identity--bus-summary)
   - [1.2 P-Bus Topology Diagram (4D Sedan)](#12-p-bus-topology-diagram-4d-sedan)
@@ -31,8 +60,15 @@ Open-source, clean-room technical specification for the **Trionic 8 (T8) Engine 
   - [5.2 GMLAN Diagnostics & `DeviceControl` (`0x7E0` → `0x7E8` / `0x5E8`)](#52-gmlan-diagnostics--devicecontrol-0x7e0--0x7e8--0x5e8)
   - [5.3 Behavioral & Power State Matrix](#53-behavioral--power-state-matrix)
 - [6. Platform-Agnostic C99 Reference Implementation](#6-platform-agnostic-c99-reference-implementation)
-- [7. Saab 9-3 (9440) Open-Source Ecosystem](#7-saab-9-3-9440-open-source-ecosystem)
-- [8. Support, Legal Notice & Disclaimer](#8-support-legal-notice--disclaimer)
+- [7. Passive `0x301` Boost Map, `$23` T8 SRAM Polling & Verified GMLAN Catalog (`0x7E0` → `0x7E8`)](#7-passive-0x301-boost-map-23-t8-sram-polling--verified-gmlan-catalog-0x7e0--0x7e8)
+  - [7.1 `0x301` Byte 1 Calibrated Boost / Vacuum Gauge Map (`BoostMeterCal`)](#71-0x301-byte-1-calibrated-boost--vacuum-gauge-map-boostmetercal)
+  - [7.2 Normal-Mode `$23` (`ReadMemoryByAddress`) SRAM Polling & OBD Mode `$01` (`0x0E` / `0x0F`)](#72-normal-mode-23-readmemorybyaddress-sram-polling--obd-mode-01-0x0e--0x0f)
+  - [7.3 SPS Programming Overview & Post-Flash `$AE 16` Reset (`55569581` / `55560558`)](#73-sps-programming-overview--post-flash-ae-16-reset-55569581--55560558)
+  - [7.4 Verified `$1A` & OBD Mode `$01` Live-Data PIDs (`36` Entries)](#74-verified-1a--obd-mode-01-live-data-pids-36-entries)
+  - [7.5 Verified `$AE` (`DeviceControl`) Powertrain Actuators (`22` Entries)](#75-verified-ae-devicecontrol-powertrain-actuators-22-entries)
+  - [7.6 Verified `$3B` (`THALIS`) Configuration (`1` Entry)](#76-verified-3b-thalis-configuration-1-entry)
+- [8. Saab 9-3 (9440) Open-Source Ecosystem](#8-saab-9-3-9440-open-source-ecosystem)
+- [9. Support, Legal Notice & Disclaimer](#9-support-legal-notice--disclaimer)
 
 ---
 
@@ -76,6 +112,8 @@ T8 uses two 64-pin sealed connectors (**Connector A** engine harness, **Connecto
 
 *(Always cross-check exact cavity numbers against your model-year vehicle wiring schematic before probing.)*
 
+<p align="right"><sub><a href="#table-of-contents">↑ Back to Table of Contents</a></sub></p>
+
 ---
 
 ## 2. MCU Architecture & Memory Map (`55569581`)
@@ -95,6 +133,8 @@ T8 uses two 64-pin sealed connectors (**Connector A** engine harness, **Connecto
 | :--- | :---: | :---: | :--- |
 | **P-Bus TX Table** | `0x15284` | `16 bytes` | `u16 can_id`, mailbox/flags, `u8 dlc`, signal count, `u16 period_ms`, RAM/signal offset |
 | **P-Bus RX Table** | `0x15354` | `22 bytes` | `u16 can_id`, mailbox/flags, `u8 dlc`, signal count, `u32 unpack_fn`, `u32 target_ram_ptr` |
+
+<p align="right"><sub><a href="#table-of-contents">↑ Back to Table of Contents</a></sub></p>
 
 ---
 
@@ -142,6 +182,8 @@ All frames operate on **P-Bus at `500 kbps`** (Big-Endian multi-byte ordering).
 | `0x7DF` | 8 | Tester | `0x0339F4` | — | Functional OBD-II diagnostic broadcast | `02 01 0C 00 00 00 00 00` |
 | **`0x7E0`** | 8 | Tester | `0x0339F4` | — | **Physical ISO-TP / GMLAN / OBD-II Diagnostic Request** | `01 3E 00 00 00 00 00 00` |
 
+<p align="right"><sub><a href="#table-of-contents">↑ Back to Table of Contents</a></sub></p>
+
 ---
 
 ## 4. Bit-Level Frame & Signal Definitions
@@ -170,6 +212,8 @@ Verified KOEO rolling sequence:
 - **`0x300` (`100 ms`):** `b1 = 0x40` at KOEO (`b1[7]` driving state); `b6` = raw fuel level (`0x64`–`0x65` → bridged by CIM to I-Bus `0x535`); `b7 = 0x20`.
 - **`0x301` (`100 ms`):** `b0[3]` (`0x08`) = SID powertrain alert trigger; turbo/manifold pressure & MIL status.
 - **`0x510` (`1000 ms`):** Slow thermal & engine configuration status (`b1` bridged to I-Bus `0x170` coolant temp `T_C + 40`).
+
+<p align="right"><sub><a href="#table-of-contents">↑ Back to Table of Contents</a></sub></p>
 
 ---
 
@@ -205,6 +249,8 @@ Verified KOEO rolling sequence:
 | **Cranking** | `0x140` crank + P/N + `RPM == 0` | Live cranking RPM on `0x110` | Grounds `Pin B50` (`R8`); fires coils & injectors | `RPM >= 450` or crank timeout |
 | **Running** | `RPM >= 450` | Full closed-loop P-Bus telemetry | Releases `R8`; closed-loop boost/fuel/spark/fans | `+15` OFF or stall |
 | **After-Run** | `+15` OFF while hot | Winds down TX | Holds Main Relay & cooling fans for thermal soak | Temp/timer satisfied → Sleep |
+
+<p align="right"><sub><a href="#table-of-contents">↑ Back to Table of Contents</a></sub></p>
 
 ---
 
@@ -316,31 +362,155 @@ static inline void t8_update_state(t8_ecu_t *ecu) {
 }
 ```
 
+
+
+<p align="right"><sub><a href="#table-of-contents">↑ Back to Table of Contents</a></sub></p>
+
 ---
 
-## 7. Saab 9-3 (9440) Open-Source Ecosystem
+## 7. Passive `0x301` Boost Map, `$23` T8 SRAM Polling & Verified GMLAN Catalog (`0x7E0` → `0x7E8`)
 
-This specification is part of the **openLAN93ng** clean-room vehicle network documentation suite:
+### 7.1 `0x301` Byte 1 Calibrated Boost / Vacuum Gauge Map (`BoostMeterCal`)
+Trionic 8 continuously broadcasts driver boost-gauge deflection in **`0x301` Byte 1 (`0..255`)** on P-Bus (`50 ms`, zero diagnostic traffic required). Inverting `B207R` `BoostMeterCal` yields manifold gauge pressure in `PSI` (`1 bar = 14.5038 PSI`):
+- **`0 .. 48` (Vacuum):** `-2.9 PSI` to `0.0 PSI` (`psi = -2.9 + b1 * (2.9 / 48.0)`)
+- **`48 .. 199` (Normal Boost):** `0.0 PSI` to `+14.5 PSI` (`psi = (b1 - 48) * (14.5 / 151.0)`)
+- **`199 .. 255` (High / Overboost):** `+14.5 PSI` to `+20.3 PSI` (`psi = 14.5 + (b1 - 199) * (5.8 / 56.0)`)
 
-| Repository | Target Module / Tool | Bus(es) | Focus |
+### 7.2 Normal-Mode `$23` (`ReadMemoryByAddress`) SRAM Polling & OBD Mode `$01` (`0x0E` / `0x0F`)
+For real-time ignition timing, per-cylinder knock counts, and misfire diagnostics without bogging P-Bus (`5–8 Hz` paced single-slot polling while awake and no external tester is active on `0x7DF`/`0x7E0`):
+- **GMLAN `$23` `ReadMemoryByAddress` (`0x7E0` → `0x7E8`):**
+  - **6-Byte PDU:** `06 23 <A2> <A1> <A0> 00 <Len> 00` (`Len = 1..12 B`, reading `0x10xxxx` T8 SRAM symbol addresses resolved from the active binary's symbol table: `IgnProt.fi_Offset` signed `0.1 deg`, `KnkDet.KnockCyl[0..3]` `4 × u16 BE`, `Missf.nrOfCountedMisfire[0..3]` `4 × u16 BE`).
+  - **Single-Frame / Multi-Frame Reply:** Echoes 24-bit address `[0x63, A2, A1, A0, Data...]` (for `Len > 3 B`, tester replies with FlowControl `30 00 00 ...` on `0x7E0` to receive Consecutive Frames `0x21..`).
+- **Universal OBD-II Mode `$01` Fallbacks (`0x7E0` → `0x7E8`):**
+  - **PID `0x0E` (Ignition Timing Advance Cyl #1):** `02 01 0E` → `03 41 0E <raw>` → `advance_deg = (raw * 0.5) - 64.0` (`ign_deg_x10 = raw * 5 - 640`).
+  - **PID `0x0F` (Intake Air Temperature `IAT`):** `02 01 0F` → `03 41 0F <raw>` → `iat_c = raw - 40`.
+
+### 7.3 SPS Programming Overview & Post-Flash `$AE 16` Reset (`55569581` / `55560558`)
+
+| SPS Package | Part Number | Bus & CAN IDs (`TX` / `RX`) | Diag Addr | Protocol | Chunk (B) | `$27` Algo ID | Segments (Order: Role @ Base, Size) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| `ECM_55569581_SPS` | **`55569581`** | `P-BUS` (`0x7E0` / `0x7E8`) | `0x11` | `GMLAN_LOADER_APP` | `234` | **`0x0339`** | `M0` utility (`390 B`); `M2` driver (`16384 B`); `M1` app (`637160 B`) |
+| `ECM_55560558_SPS` | **`55560558`** | `P-BUS` (`0x7E0` / `0x7E8`) | `0x11` | `GMLAN_LOADER_APP` | `234` | **`0x0339`** | `M0` utility (`390 B`); `M2` driver (`16384 B`); `M1` app (`636137 B`) |
+
+- **SPS Utility Characteristics (`00_MOD1619_56315sps.bin`):** `22` Type-C steps (`diag_addr = 0x11`, `max_msg_bytes = 240` → **`234 B` chunks**), post-`$A5` `$27` unlock via opaque GM algorithm **`0x0339`**, and a mandatory post-programming **`$AE 16` (`02 AE 16`)** software reset step after writing `$3B $98`/`$99`. *(Note: OEM SPS `.gbf` payloads for T8 use an opaque manufacturer-wrapped container format; never flash unwrapped data blindly.)*
+
+### 7.4 Verified `$1A` & OBD Mode `$01` Live-Data PIDs (`36` Entries)
+
+| Service | DID / PID | Parameter Name | Byte.Bit | Width (b) | Sign | Scaling / Decode | Unit |
+| :---: | :---: | :--- | :---: | :---: | :---: | :--- | :---: |
+| `0x1A` | **`0x90`** | Vehicle Identification Number (VIN) | `0.0` | `136` | `U` | ASCII / Hex string | — |
+| `0x1A` | **`0x97`** | System Name / Engine Type | `0.0` | `128` | `U` | ASCII / Hex string | — |
+| `0x1A` | **`0xC1`** | Hardware Part Number | `0.0` | `32` | `U` | `part_num` | — |
+| `0x1A` | **`0xCB`** | End Model Part Number | `0.0` | `32` | `U` | `part_num` | — |
+| `0x1A` | **`0xC2`** | Software Module Part Number | `0.0` | `32` | `U` | `part_num` | — |
+| `0x1A` | **`0xCC`** | Base Model Part Number | `0.0` | `32` | `U` | `part_num` | — |
+| `0x1A` | **`0xDB`** | Calibration Alpha Code | `0.0` | `16` | `U` | ASCII / Hex string | — |
+| `0x1A` | **`0x99`** | Programming Date | `0.0` | `32` | `U` | `bcd_date` | — |
+| `0x1A` | **`0x98`** | Repair Shop / Tester Serial | `0.0` | `80` | `U` | ASCII / Hex string | — |
+| `0x1A` | **`0x9A`** | Diagnostic Data / State | `0.0` | `16` | `U` | `hex` | — |
+| `0x1A` | **`0xB0`** | ECU GMLAN Diagnostic Address | `0.0` | `8` | `U` | `hex` | — |
+| `0x01` | **`0x0C`** | Engine Speed | `0.0` | `16` | `U` | `x` | RPM |
+| `0x01` | **`0x0D`** | Vehicle Speed | `0.0` | `8` | `U` | `x` | km/h |
+| `0x01` | **`0x42`** | Control Module Voltage | `0.0` | `16` | `U` | `x` | V |
+| `0x01` | **`0x05`** | Engine Coolant Temperature | `0.0` | `8` | `U` | `x` | C |
+| `0x01` | **`0x0F`** | Intake Air Temperature | `0.0` | `8` | `U` | `x` | C |
+| `0x01` | **`0x0B`** | Intake Manifold Absolute Pressure | `0.0` | `8` | `U` | `x` | kPa |
+| `0x01` | **`0x33`** | Barometric Pressure | `0.0` | `8` | `U` | `x` | kPa |
+| `0x01` | **`0x10`** | Mass Air Flow Rate | `0.0` | `16` | `U` | `x` | g/s |
+| `0x01` | **`0x11`** | Absolute Throttle Position | `0.0` | `8` | `U` | `x` | % |
+| `0x01` | **`0x04`** | Calculated Engine Load | `0.0` | `8` | `U` | `x` | % |
+| `0x01` | **`0x0E`** | Ignition Timing Advance Cyl 1 | `0.0` | `8` | `U` | `x` | deg |
+| `0x01` | **`0x06`** | Short Term Fuel Trim Bank 1 | `0.0` | `8` | `U` | `x` | % |
+| `0x01` | **`0x07`** | Long Term Fuel Trim Bank 1 | `0.0` | `8` | `U` | `x` | % |
+| `0x01` | **`0x46`** | Ambient Air Temperature | `0.0` | `8` | `U` | `x` | C |
+| `0x01` | **`0x1F`** | Run Time Since Engine Start | `0.0` | `16` | `U` | `x` | s |
+| `0x01` | **`0x01`** | MIL Check Engine Commanded | `0.7` | `1` | `U` | `enum` | — |
+| `0x01` | **`0x01`** | Emission Stored DTC Count | `0.0` | `7` | `U` | `x` | — |
+| `0x01` | **`0x2F`** | Fuel Tank Level Input | `0.0` | `8` | `U` | `x` | % |
+| `0x01` | **`0x21`** | Distance Traveled With MIL On | `0.0` | `16` | `U` | `x` | km |
+| `0x01` | **`0x31`** | Distance Since DTCs Cleared | `0.0` | `16` | `U` | `x` | km |
+| `0x01` | **`0x30`** | Warm-Ups Since DTCs Cleared | `0.0` | `8` | `U` | `x` | — |
+| `0x1A` | **`0x04`** | ECM Market ($04) | `0.0` | `8` | `U` | `enum` | — |
+| `0x1A` | **`0x92`** | ECU Supplier Code ($92) | `0.0` | `72` | `U` | ASCII / Hex string | — |
+| `0x1A` | **`0xB2`** | ECU Manufacturing Data ($B2) | `0.0` | `40` | `U` | `hex` | — |
+| `0x1A` | **`0xD1`** | ECU Software Version ($D1) | `0.0` | `16` | `U` | `hex` | — |
+
+### 7.5 Verified `$AE` (`DeviceControl`) Powertrain Actuators (`22` Entries)
+
+| CPID | Actuator / Control Function | `param_len` | Activate Bytes | Release Bytes | Session | `$27` Gate | `0x3E` Keep-Alive |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`0x01`** | ECM Charge Air Bypass Solenoid Valve | `1` | `0x01` | `0x00` | `0x10:0x02` | No | `2000 ms` |
+| **`0x04`** | ECM EVAP Canister Close / Vent Valve | `1` | `0x01` | `0x00` | `0x10:0x02` | No | `2000 ms` |
+| **`0x05`** | ECM EVAP Canister Purge Valve (50%) | `2` | `0x01F4` | `0x0000` | `0x10:0x02` | No | `2000 ms` |
+| **`0x06`** | ECM Check Engine (MIL) Telltale Request | `1` | `0x01` | `0x00` | `0x10:0x02` | No | `2000 ms` |
+| **`0x07`** | ECM Fuel Pump Relay Prime Override | `2` | `0x03E8` | `0x0000` | `0x10:0x02` | No | `2000 ms` |
+| **`0x08`** | ECM Upstream O2 Sensor 1 Heater (50%) | `2` | `0x0032` | `0x0000` | `0x10:0x02` | No | `2000 ms` |
+| **`0x09`** | ECM Downstream O2 Sensor 2 Heater (50%) | `2` | `0x0032` | `0x0000` | `0x10:0x02` | No | `2000 ms` |
+| **`0x0A`** | ECM A/C Compressor Clutch Relay | `1` | `0x01` | `0x00` | `0x10:0x02` | No | `2000 ms` |
+| **`0x0B`** | ECM Turbo Boost Control APC Valve (50%) | `2` | `0x01F4` | `0x0000` | `0x10:0x02` | No | `2000 ms` |
+| **`0x0C`** | ECM Radiator Cooling Fan Stage 1 (Low) | `1` | `0x01` | `0x00` | `0x10:0x02` | No | `2000 ms` |
+| **`0x0C`** | ECM Radiator Cooling Fan Stage 2 (High) | `1` | `0x02` | `0x00` | `0x10:0x02` | No | `2000 ms` |
+| **`0x0E`** | ECM Electronic Throttle Blade Sweep | `1` | `0x01` | `0x00` | `0x10:0x02` | No | `2000 ms` |
+| **`0x10`** | ECM Fuel Injector Cylinder 1 Pulse/Cut | `1` | `0x01` | `0x00` | `0x10:0x02` | No | `2000 ms` |
+| **`0x10`** | ECM Fuel Injector Cylinder 2 Pulse/Cut | `1` | `0x02` | `0x00` | `0x10:0x02` | No | `2000 ms` |
+| **`0x10`** | ECM Fuel Injector Cylinder 3 Pulse/Cut | `1` | `0x04` | `0x00` | `0x10:0x02` | No | `2000 ms` |
+| **`0x10`** | ECM Fuel Injector Cylinder 4 Pulse/Cut | `1` | `0x08` | `0x00` | `0x10:0x02` | No | `2000 ms` |
+| **`0x11`** | ECM Ignition Coil Cylinder 1 Spark Test | `1` | `0x01` | `0x00` | `0x10:0x02` | No | `2000 ms` |
+| **`0x11`** | ECM Ignition Coil Cylinder 2 Spark Test | `1` | `0x02` | `0x00` | `0x10:0x02` | No | `2000 ms` |
+| **`0x11`** | ECM Ignition Coil Cylinder 3 Spark Test | `1` | `0x04` | `0x00` | `0x10:0x02` | No | `2000 ms` |
+| **`0x11`** | ECM Ignition Coil Cylinder 4 Spark Test | `1` | `0x08` | `0x00` | `0x10:0x02` | No | `2000 ms` |
+| **`0x13`** | ECM Reset Fuel Trim Adaptations | `0` | — | — | `0x10:0x02` | No | `2000 ms` |
+| **`0x14`** | ECM Reset Misfire & Knock Counters | `0` | — | — | `0x10:0x02` | No | `2000 ms` |
+
+### 7.6 Verified `$3B` (`THALIS`) Configuration (`1` Entry)
+
+| DID | Len (B) | Byte | Mask (`Shift`) | Configuration Parameter | Encoded Option Values | Session | `$27` Gate |
+| :---: | :---: | :---: | :---: | :--- | :--- | :---: | :---: |
+| **`0x04`** | `1` | `0` | `0xFF` (`>>0`) | ECM Market | `0x00` = EU / US, `0x01` = LA / CA, `0x02` = PA, `0x03` = ME, `0x04` = GB, `0x05` = AU | `0x10:0x02` | No |
+
+<p align="right"><sub><a href="#table-of-contents">↑ Back to Table of Contents</a></sub></p>
+
+---
+
+## 8. Saab 9-3 (9440) Open-Source Ecosystem
+
+This specification is part of the **openLAN93ng** clean-room vehicle network documentation suite (27 public repositories):
+
+| Repository | Target Module / Specification | Bus(es) | Focus |
 | :--- | :--- | :---: | :--- |
-| **[`openLAN93ng`](https://github.com/jbsanderson92/openLAN93ng)** | **Master Vehicle Network & DIY Guide** | P + I + O + HPD | Topology, complete CAN ID directory & clean-room analysis / memory-map guide |
-| **[`openICM2`](https://github.com/jbsanderson92/openICM2)** | Infotainment Control Module 2 (`12782531 AA`) | P + I + O + HPD | Dual-bus gateway, `SID-HPD` UART protocol & Virtual O-Bus emulation |
-| **[`openCIM`](https://github.com/jbsanderson92/openCIM)** | Column Integration Module (`12842079 AA`) | P + I | P↔I gateway, `SAS` (`0x130`), stalks (`0x290`/`0x2B0`/`0x2F0`) & ignition (`0x060`) |
-| **[`openECU`](https://github.com/jbsanderson92/openECU)** | Trionic 8 ECM (`55569581`) | P-Bus | *(This repository)* Dual-`MC68332` architecture, powertrain telemetry & GMLAN diagnostics |
-| **[`openTCM`](https://github.com/jbsanderson92/openTCM)** | Aisin `AW55-50SN` TCM (`55560822 AA`) | P-Bus | `SH7055` CAN tables, Sentronic `+/-` shifting & manual-swap emulation |
-| **[`openBCM`](https://github.com/jbsanderson92/openBCM)** | Body Control Module (`12779988 AA`) | I-Bus | Exterior lights (`0x300`), blink master (`0x211`), chimes (`0x490`) & RTC (`0x520`) |
-| **[`openMIU`](https://github.com/jbsanderson92/openMIU)** | Main Instrument Unit (`12763132 AA`) | I-Bus | Cluster gauges, odometer (`0x450`), telltales & `openmiu.h` reference |
-| **[`openUEC`](https://github.com/jbsanderson92/openEUC)** | Underhood Electrical Center (`12783250 BE`) | I-Bus | Front lights (`0x370`), 4-stage `78K0` output pipeline & underhood relays |
-| **[`openREC`](https://github.com/jbsanderson92/openREC)** | Rear Electrical Center (`12772126 AE`) | I-Bus | Rear lamps/brake (`0x380`), `PROFET` PWM banks & `0xAE` CPID bitmaps |
-| **[`openACC`](https://github.com/jbsanderson92/openACC)** | Automatic Climate Control (`12758248 CA`) | I-Bus | Climate requests (`0x400`) & 63-entry `0xAE` CPID table |
-| **[`openDDM`](https://github.com/jbsanderson92/openDDM)** | Driver Door Module (`12772005 BA`) | I-Bus | Master door switches (`0x320`), LHD/RHD adaptation & `CPID 0x01` window control |
-| **[`openPDM`](https://github.com/jbsanderson92/openPDM)** | Passenger Door Module (`12772004 BA`) | I-Bus | Passenger door (`0x330`), curb-tilt mirror & `CPID 0x01` window control |
-| **[`Saab93miuPCemu`](https://github.com/jbsanderson92/Saab93miuPCemu)** | Standalone MIU Sim-Rig Controller | I-Bus | `ESP32-S3` + `TH8056` `SWCAN` bench wiring, Arduino `TWAI` & SimHub/Python |
+| **[`openLAN93ng`](https://github.com/jbsanderson92/openLAN93ng)** | Master Vehicle Network & Diagnostic Guide | P + I + O + HPD | Topology, Tech 2 / CANdi architecture, GMLAN timing, `$27` flow & full CAN signal matrix |
+| **[`openICM2`](https://github.com/jbsanderson92/openICM2)** | Infotainment Control Module 2 (`12782531 AA`) | P + I + O + HPD | Dual-bus gateway, `0x310` customization, `0x535` fuel & Virtual O-Bus coexistence |
+| **[`openSID`](https://github.com/jbsanderson92/openSID)** | Saab Information Display (`SID` / `SID-HPD`) | I-Bus + HPD | Pre-MOST `0x241` I-Bus SID & `115.2 kbps` differential UART `SID-HPD` display protocol |
+| **[`openCIM`](https://github.com/jbsanderson92/openCIM)** | Column Integration Module (`12842079 AA`) | P + I | P/I gateway, `M16C` 3-bank CRC, `93LC66A` NVM architecture, SAS `0x130` & stalks |
+| **[`openECU`](https://github.com/jbsanderson92/openECU)** | Trionic 8 Engine Control Module (`55569581`) | P-Bus | *(This repository)* Dual-`MC68332` T8 telemetry, `0x301` boost, `$23` SRAM / Mode `$01` polling & `$AE` CPIDs |
+| **[`openTCM`](https://github.com/jbsanderson92/openTCM)** | Aisin `AW55-50SN` / `AF40` TCM (`55560822 AA`) | P-Bus | `SH7055` 512 KB map, `0x070000` shift/TCC calibration spec, `0x020B60` checksum & Module-03 flash |
+| **[`openTCS`](https://github.com/jbsanderson92/openTCS)** | ABS / TCS / ESP Stability Module (`0x243`) | P-Bus | `0x280` wheel speeds, `0x380`/`0x091` brake/ESP telemetry & `0x210`/`0x310` ESP-OFF handshake |
+| **[`openEHPS`](https://github.com/jbsanderson92/openEHPS)** | Electro-Hydraulic Power Steering (`0x244`) | P-Bus | Vehicle-speed & steering-angle pump current/RPM regulation & 15 `$1A` DIDs |
+| **[`openAHL`](https://github.com/jbsanderson92/openAHL)** | Automatic Headlamp Leveling / AFL (`0x249`) | P-Bus | Bi-Xenon axle height & steering swivel telemetry, `CPID 0x01` (`0x0102` release) & `$3B` coding |
+| **[`openRDCM`](https://github.com/jbsanderson92/openRDCM)** | Haldex XWD Rear Diff & `SCM` (`0x24F` / `0x7E3`) | P-Bus | XWD clutch / eLSD hydraulic pressure telemetry, 17+17 `$1A` DIDs & `$3B` coding |
+| **[`openBCM`](https://github.com/jbsanderson92/openBCM)** | Body Control Module (`12779988 AA`) | I + P | Exterior lamps `0x300`, blink master `0x211`, RTC `0x520`, active-low `0xFF` `$AE` release & 20 `$3B` |
+| **[`openMIU`](https://github.com/jbsanderson92/openMIU)** | Main Instrument Unit (`12763132 AA`) | I-Bus | Cluster gauges, odometer `0x450`, `0x535` `2.6 mL/tick` fuel integration, 8 `$AE` & 67 `$3B` |
+| **[`openUEC`](https://github.com/jbsanderson92/openEUC)** | Underhood Electrical Center (`12783250 BE`) | I-Bus | Front lamps `0x370`, 4-stage `78K0` output pipeline, 20 `$AE` (`$AE F0` reset) & 13 `$3B` |
+| **[`openREC`](https://github.com/jbsanderson92/openREC)** | Rear Electrical Center (`12772126 AE`) | I-Bus | Rear lamps/brake `0x380`, `PROFET` PWM banks, 22 `$AE` (`$AE F0` reset) & 4 `$3B` |
+| **[`openACC`](https://github.com/jbsanderson92/openACC)** | Automatic Climate Control (`12758248 CA`) | I-Bus | `0x310` `DLC=7` getters, auto heated-seat engine (`0x070` SRS), `0x400`/`0x545` & 63-entry `$AE` table |
+| **[`openDDM`](https://github.com/jbsanderson92/openDDM)** | Driver Door Module (`12772005 BA`) | I-Bus | Master window/mirror/lock arbitration `0x320`, 30 `$1A` DIDs, 15 `$AE` CPIDs & SPS map |
+| **[`openPDM`](https://github.com/jbsanderson92/openPDM)** | Passenger Door Module (`12772004 BA`) | I-Bus | Passenger window/curb-mirror/lock status `0x330`, 30 `$1A` DIDs, 15 `$AE` CPIDs & SPS map |
+| **[`openRDM`](https://github.com/jbsanderson92/openRDM)** | Rear Left & Right Door Modules (`0x24A` / `0x24B`) | I-Bus | `RLDM` (`0x340`) & `RRDM` (`0x350`) anti-pinch window/lock nodes, 31/30 DIDs & 6 `$AE` CPIDs |
+| **[`openDSM`](https://github.com/jbsanderson92/openDSM)** | Driver & Passenger Seat Modules (`0x244` / `0x25A`) | I-Bus | Memory/power seat hall positioning, `AC3=0x20` 2-byte `$34` SPS quirk & 10 `$AE` motor CPIDs |
+| **[`openSPA`](https://github.com/jbsanderson92/openSPA)** | Saab Parking Assistance (`12782474 AA`) | I-Bus | HCS12 `rd34_size=0`/`td36_sub=0x00` GBF stream, `0x500`/`0x183` distance/chime & `$AE` actuators |
+| **[`openACM`](https://github.com/jbsanderson92/openACM)** | Airbag / Sensing & Diagnostic Module (`0x257`) | I-Bus | `0x070` SRS telltale & `b0[5]` passenger occupancy, 36 squib/sensor DIDs & 52 `$3B` `THALIS` configs |
+| **[`openSRM`](https://github.com/jbsanderson92/openSRM)** | Sunroof Module (`12755983 EA`, `0x24D`) | I-Bus | `0x470` roof position/comfort-close broadcast, 28 `$1A` DIDs, 5 `$AE` CPIDs & HCS12 SPS map |
+| **[`openSTC`](https://github.com/jbsanderson92/openSTC)** | Convertible Soft-Top Controller (`0x24E`) | I-Bus | Hydraulic pump/tonneau/bow latch state machine, 20 `$1A` DIDs, 2 `$AE` CPIDs & 7 `$3B` configs |
+| **[`openTPMM`](https://github.com/jbsanderson92/openTPMM)** | Tire Pressure Monitoring Module (`0x25F`) | I-Bus | `0x530` 4-corner RF sensor ID/pressure/temp/battery telemetry, 24 `$1A` DIDs & 9 `$3B` placard configs |
+| **[`openSLM`](https://github.com/jbsanderson92/openSLM)** | Shift Lock / Selector Lever Module (`0x25C`) | I-Bus | `0x230` PRNDM & Sentronic `M`/`+`/`-` gate broadcast, key/shift-lock solenoids & 2 `$AE` CPIDs |
+| **[`openEHU`](https://github.com/jbsanderson92/openEHU)** | Entertainment Head Unit & Telematics (`0x258`+) | I-Bus + O-Bus | MY07+ `EHU` (`0x258`), `UHP` (`0x259`), `SDAR` (`0x253`), `OnStar` (`0x24D`/`0x25D`) & MOST coexistence |
+| **[`openAHM`](https://github.com/jbsanderson92/openAHM)** | Additional / Parking Heater Module (`0x25E`) | I-Bus | Fuel-fired combustion fan/glow-pin/metering-pump/coolant-pump telemetry, ACC wake & 15 `$1A` DIDs |
+
+<p align="right"><sub><a href="#table-of-contents">↑ Back to Table of Contents</a></sub></p>
 
 ---
 
-## 8. Support, Legal Notice & Disclaimer
+## 9. Support, Legal Notice & Disclaimer
 
 If you find this specification useful and want to fuel more 3AM clean-room builds, consider donating via PayPal:
 
@@ -349,6 +519,6 @@ If you find this specification useful and want to fuel more 3AM clean-room build
 ### Legal Notice & Trademark Disclaimer
 - **Independent Clean-Room Interoperability Specification:** Created solely for vehicle diagnostics, repair, education, bench testing, and aftermarket hardware interoperability (consistent with lawful interoperability analysis principles such as 17 U.S.C. § 1201(f) and right-to-repair).
 - **No OEM Assets Distributed:** No OEM firmware images, calibration archives, copyrighted code, or proprietary diagnostic software tools are hosted, distributed, or linked in this repository.
-- **Security Exclusion:** Anti-theft, vehicle security, key-authentication, and access-control protocols are intentionally excluded from this documentation.
-- **Trademarks:** `Saab`, `General Motors`, `GMLAN`, `Tech 2`, `Trionic`, `Aisin`, `Valeo`, `Delphi`, `Freescale`/`NXP`, `Renesas`, `NEC`, `Motorola`, `ESP32`, and all referenced part numbers are trademarks or property of their respective owners and are used nominatively solely for compatibility identification. This project is independent and not affiliated with or endorsed by any manufacturer.
-- **Warranty & Safety Disclaimer:** Provided strictly **"AS IS"** without warranty of any kind, express or implied. Users are solely responsible for verifying vehicle wiring, bus termination, fusing, safety interlocks, emissions compliance, lighting/odometer regulations, and off-road or bench validation before operation. Trionic 8 directly governs electronic throttle, fuel, ignition, and starter actuation.
+- **Security Exclusion:** Anti-theft, vehicle security, key-authentication, seed-to-key algorithms, and immobilizer access-control secrets are intentionally excluded from this documentation.
+- **Trademarks:** `Saab`, `General Motors`, `GMLAN`, `Tech 2`, `TIS2000`, `GlobalTIS`, `Trionic`, `Aisin`, `Haldex`, `Valeo`, `Delphi`, `Bosch`, `Lear`, `Continental`, `Hella`, `Webasto`, `Eberspächer`, `Freescale`/`NXP`, `Renesas`, `NEC`, `Motorola`, and all referenced part numbers are trademarks or property of their respective owners and are used nominatively solely for compatibility identification. This project is independent and not affiliated with or endorsed by any manufacturer.
+- **Warranty & Safety Disclaimer:** Provided strictly **"AS IS"** without warranty of any kind, express or implied. Users are solely responsible for verifying vehicle wiring, bus termination, fusing, safety interlocks, emissions compliance, lighting/restraint/brake regulations, and off-road or bench validation before operation. Keep clear of radiator fans, throttle plates, and ignition/fuel circuits during diagnostic testing.
